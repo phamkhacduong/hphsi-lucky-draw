@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chương Trình Quay Số Trúng Thưởng - HPHSI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;900&display=swap');
+    body {
+      font-family: 'Be Vietnam Pro', sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b, #090d16 80%);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .gold-text {
+      background: linear-gradient(to right, #fde047, #f59e0b, #fef08a);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.25;
+      padding-top: 0.1em;
+      padding-bottom: 0.08em;
+    }
+    .glass-panel {
+      background: rgba(30, 41, 59, 0.72);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .winner-card, .item-showcase-card {
+      animation: popIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+      opacity: 0;
+      transform: scale(0.88);
+    }
+    @keyframes popIn {
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+  </style>
+</head>
+<body class="p-4 md:p-6">
+
+  <!-- HEADER -->
+  <header class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
+    <div>
+      <h1 class="text-2xl md:text-4xl font-black uppercase tracking-wider leading-normal gold-text">
+        QUAY SỐ MAY MẮN - HPHSI
+      </h1>
+      <p class="text-slate-400 text-sm mt-1">Hệ thống quay thưởng ngẫu nhiên & minh bạch</p>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button type="button" id="toggleSoundBtn" class="px-4 py-2 rounded-lg glass-panel hover:bg-slate-700 text-sm font-semibold flex items-center gap-2 transition cursor-pointer">
+        <span id="soundIcon">🔊</span> <span id="soundText">Âm thanh: BẬT</span>
+      </button>
+      <button type="button" id="resetToSetupBtn" class="hidden px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-semibold transition cursor-pointer">
+        ⚙️ Cấu hình lại
+      </button>
+      <button type="button" id="exportBtn" class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-bold shadow-lg transition cursor-pointer">
+        📥 Xuất Excel Kết Quả
+      </button>
+    </div>
+  </header>
+
+  <!-- MÀN HÌNH 1: CẤU HÌNH DỮ LIỆU, GIẢI THƯỞNG & VẬT PHẨM -->
+  <main id="setupSection" class="max-w-5xl mx-auto mt-8 glass-panel rounded-2xl p-6 md:p-8 shadow-2xl">
+    <h2 class="text-xl font-bold text-amber-400 mb-6 flex items-center gap-2">
+      <span>📋</span> BƯỚC 1: TẢI DANH SÁCH & THIẾT LẬP GIẢI THƯỞNG / VẬT PHẨM
+    </h2>
+
+    <!-- Tải file Excel -->
+    <div class="mb-8 p-5 rounded-xl bg-slate-900/80 border border-dashed border-amber-500/50">
+      <label class="block text-sm font-semibold text-slate-300 mb-2">
+        Chọn file danh sách nhân viên (<code class="text-amber-400">USER hphsi.xlsx</code>):
+      </label>
+      <input type="file" id="excelFileInput" accept=".xlsx, .xls"
+        class="block w-full text-sm text-slate-300 file:mr-4 file:py-2.5 file:px-5 file:rounded-lg file:border-0 file:text-sm file:font-bold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-400 cursor-pointer" />
+      <p id="fileStatus" class="mt-3 text-sm text-slate-400">Chưa có dữ liệu. Vui lòng tải lên file Excel chứa các cột: Employee ID, Name, Department.</p>
+    </div>
+
+    <!-- Thiết lập danh sách giải thưởng -->
+    <div class="mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-200">Cơ cấu giải thưởng & vật phẩm</h3>
+          <p class="text-xs text-slate-400">
+            Nhập theo thứ tự từ trên xuống dưới (Giải cao nhất ở trên cùng; hệ thống quay từ <strong>giải cuối cùng lên Giải Đặc Biệt</strong>).
+            Dùng nút <strong>↑ / ↓</strong> để đổi thứ tự giải. Tổng số lượng vật phẩm của mỗi giải <strong>phải bằng</strong> số người trúng.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-amber-300 font-bold transition cursor-pointer">
+            📂 Import cấu hình
+            <input type="file" id="importConfigInput" accept=".json,application/json" class="hidden" />
+          </label>
+          <button type="button" id="exportConfigBtn" class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 border border-teal-500/40 text-xs text-white font-bold transition cursor-pointer">
+            📤 Xuất cấu hình
+          </button>
+          <button type="button" id="addPrizeBtn" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs text-white font-bold transition cursor-pointer">
+            + Thêm giải thưởng
+          </button>
+        </div>
+      </div>
+
+      <div id="prizeListContainer" class="space-y-4"></div>
+    </div>
+
+    <div class="pt-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="text-sm text-slate-300">
+        Tổng số giải: <strong id="totalPrizesCount" class="text-amber-400">0</strong> |
+        Tổng số người trúng / vật phẩm: <strong id="totalWinnersCount" class="text-amber-400">0</strong>
+      </div>
+      <button type="button" id="startEventBtn" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black uppercase tracking-wider shadow-lg shadow-amber-500/20 transition transform hover:scale-105 cursor-pointer">
+        🚀 Bắt đầu chương trình
+      </button>
+    </div>
+  </main>
+
+  <!-- MÀN HÌNH 2A: GIỚI THIỆU VẬT PHẨM CỦA GIẢI TRƯỚC KHI QUAY -->
+  <section id="prizeShowcaseSection" class="hidden max-w-6xl mx-auto mt-8 glass-panel rounded-2xl p-6 md:p-10 shadow-2xl text-center">
+    <span class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-widest mb-3">
+      🎁 Vật phẩm của giải thưởng
+    </span>
+    <h2 id="showcasePrizeTitle" class="text-3xl md:text-5xl font-black leading-normal gold-text uppercase tracking-wide">
+      GIẢI THƯỞNG
+    </h2>
+    <p id="showcasePrizeSummary" class="text-slate-300 text-sm md:text-base mt-2 mb-8">
+      Tổng số lượng: 0 vật phẩm / 0 người trúng thưởng
+    </p>
+
+    <div id="showcaseItemsGrid" class="flex flex-wrap justify-center items-stretch gap-6 mb-10 text-left"></div>
+
+    <div class="flex justify-center">
+      <button type="button" id="proceedToSpinBtn" class="px-10 py-4 rounded-xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-lg uppercase tracking-widest shadow-xl transition transform hover:scale-105 cursor-pointer">
+        🎰 TIẾP TỤC TỚI VÒNG QUAY →
+      </button>
+    </div>
+  </section>
+
+  <!-- MÀN HÌNH 2B: SÂN KHẤU QUAY SỐ -->
+  <section id="stageSection" class="hidden max-w-7xl mx-auto mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Cột trái: Vòng quay đa sắc & Nút điều khiển -->
+    <div id="wheelColumn" class="lg:col-span-5 glass-panel rounded-2xl p-6 flex flex-col items-center justify-between shadow-2xl">
+      <div class="w-full text-center">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold uppercase tracking-widest mb-2">
+          Đang tiến hành quay
+        </span>
+        <h2 id="currentPrizeTitle" class="text-2xl md:text-3xl font-black leading-normal gold-text uppercase">
+          GIẢI KHUYẾN KHÍCH
+        </h2>
+        <p id="currentPrizeSubtitle" class="text-sm text-slate-300 mt-1">
+          Số lượng: 0 người trúng thưởng
+        </p>
+        <button type="button" id="viewItemsAgainBtn" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-amber-300 font-semibold transition cursor-pointer">
+          🎁 Xem lại vật phẩm giải này
+        </button>
+      </div>
+
+      <!-- Canvas Vòng Quay Tia Đa Sắc -->
+      <div class="relative my-6 flex items-center justify-center">
+        <div class="absolute -right-4 z-20 w-0 h-0 border-t-[14px] border-t-transparent border-b-[14px] border-b-transparent border-r-[28px] border-r-slate-100 drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)]"></div>
+        <canvas id="wheelCanvas" width="350" height="350" class="rounded-full shadow-[0_0_40px_rgba(245,158,11,0.3)]"></canvas>
+        <button type="button" id="centerSpinTrigger" title="Bấm để quay"
+          class="absolute w-20 h-20 rounded-full bg-gradient-to-b from-sky-400 to-blue-600 border-4 border-white flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.5)] z-10 cursor-pointer transition transform hover:scale-105 active:scale-95">
+          <span class="text-white font-black text-base tracking-wide drop-shadow">Quay</span>
+        </button>
+      </div>
+
+      <!-- Nút bấm điều khiển -->
+      <div class="w-full space-y-3">
+        <button type="button" id="spinBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-red-600 via-amber-500 to-red-600 hover:brightness-110 text-white font-black text-lg uppercase tracking-widest shadow-xl transition transform active:scale-95 cursor-pointer">
+          🎰 QUAY SỐ NGAY
+        </button>
+
+        <div class="flex justify-between text-xs text-slate-400 pt-2">
+          <span>Quỹ tham gia còn lại: <strong id="remainingPoolCount" class="text-slate-200">0</strong> người</span>
+          <span>Tiến độ: <strong id="prizeProgressText" class="text-amber-400">1/1</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Hiển thị các ô kết quả trúng thưởng -->
+    <div id="resultColumn" class="lg:col-span-7 glass-panel rounded-2xl p-6 flex flex-col justify-between shadow-2xl">
+      <div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4 mb-5">
+          <div>
+            <span id="resultPrizeTag" class="inline-block px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold uppercase mb-1">
+              KẾT QUẢ LƯỢT QUAY
+            </span>
+            <h3 class="text-xl md:text-2xl font-black text-amber-400 uppercase tracking-wide flex items-center gap-2">
+              <span>🏆</span> <span id="resultHeaderPrizeName" class="text-white">...</span>
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span id="winnerBadgeCount" class="px-3.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs md:text-sm font-bold text-slate-200">
+              0 / 0 ô
+            </span>
+            <button type="button" id="nextPrizeBtn" class="hidden px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm uppercase tracking-wider shadow-lg transition cursor-pointer">
+              ⏭️ Chuyển sang giải tiếp theo
+            </button>
+          </div>
+        </div>
+
+        <div id="winnersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-h-[520px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-800">
+        <h4 class="text-xs font-bold uppercase text-slate-400 mb-2">Các giải đã hoàn thành:</h4>
+        <div id="completedPrizesTags" class="flex flex-wrap gap-2">
+          <span class="text-xs text-slate-500 italic">Chưa có giải nào hoàn thành</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    let allEmployees = [];
+    let availablePool = [];
+    let prizes = [];
+    let spinOrderPrizes = [];
+    let currentPrizeIndex = 0;
+    let isSpinning = false;
+    let soundEnabled = true;
+    let allWinnersHistory = [];
+
+    const canvas = document.getElementById('wheelCanvas');
+    const ctx = canvas.getContext('2d');
+    let currentAngle = 0;
+
+    const multiColors = [
+      '#e11d48', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6',
+      '#ec4899', '#eab308', '#06b6d4', '#f97316', '#22c55e',
+      '#6366f1', '#d946ef', '#14b8a6', '#ef4444', '#a855f7'
+    ];
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Âm thanh
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundIcon').innerText = soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundText').innerText = soundEnabled ? 'Âm thanh: BẬT' : 'Âm thanh: TẮT';
+    }
+
+    function playTickSound() {
+      if (!soundEnabled) return;
+      const ctxAudio = getAudioContext();
+      if (!ctxAudio) return;
+      try {
+        const osc = ctxAudio.createOscillator();
+        const gain = ctxAudio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(650, ctxAudio.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(170, ctxAudio.currentTime + 0.035);
+        gain.gain.setValueAtTime(0.2, ctxAudio.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctxAudio.currentTime + 0.035);
+        osc.connect(gain);
+        gain.connect(ctxAudio.destination);
+        osc.start();
+        osc.stop(ctxAudio.currentTime + 0.035);
+      } catch (err) {}
+    }
+
+    function playWinFanfare() {
+      if (!soundEnabled) return;
+      const ctxAudio = getAudioContext();
+      if (!ctxAudio) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.12, 0.24, 0.36, 0.55, 0.70];
+        notes.forEach((freq, idx) => {
+          const osc = ctxAudio.createOscillator();
+          const gain = ctxAudio.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, ctxAudio.currentTime + times[idx]);
+          gain.gain.setValueAtTime(0.2, ctxAudio.currentTime + times[idx]);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + times[idx] + 0.45);
+          osc.connect(gain);
+          gain.connect(ctxAudio.destination);
+          osc.start(ctxAudio.currentTime + times[idx]);
+          osc.stop(ctxAudio.currentTime + times[idx] + 0.45);
+        });
+      } catch (err) {}
+    }
+
+    function setWheelVisibility(showWheel) {
+      const wheelCol = document.getElementById('wheelColumn');
+      const resultCol = document.getElementById('resultColumn');
+      if (showWheel) {
+        wheelCol.classList.remove('hidden');
+        resultCol.classList.remove('lg:col-span-12');
+        resultCol.classList.add('lg:col-span-7');
+      } else {
+        wheelCol.classList.add('hidden');
+        resultCol.classList.remove('lg:col-span-7');
+        resultCol.classList.add('lg:col-span-12');
+      }
+    }
+
+    // Xuất cấu hình ra file JSON
+    function exportConfiguration() {
+      const rows = document.querySelectorAll('.prize-row');
+      const configPrizes = [];
+
+      rows.forEach(row => {
+        const name = row.querySelector('.prize-name').value;
+        const count = parseInt(row.querySelector('.prize-count').value, 10) || 1;
+        const items = [];
+
+        row.querySelectorAll('.item-row').forEach(itemRow => {
+          items.push({
+            name: itemRow.querySelector('.item-name').value,
+            qty: parseInt(itemRow.querySelector('.item-qty').value, 10) || 1,
+            img: itemRow.dataset.image || ''
+          });
+        });
+
+        configPrizes.push({ name, count, items });
+      });
+
+      const payload = {
+        app: 'HPHSI_LUCKY_DRAW',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        prizes: configPrizes
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cau-hinh-quay-so-hphsi.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Import cấu hình từ file JSON
+    function importConfiguration(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          const importedPrizes = Array.isArray(parsed) ? parsed : parsed.prizes;
+
+          if (!Array.isArray(importedPrizes) || importedPrizes.length === 0) {
+            alert('File cấu hình không hợp lệ hoặc không có giải thưởng nào!');
+            return;
+          }
+
+          const container = document.getElementById('prizeListContainer');
+          container.innerHTML = '';
+
+          importedPrizes.forEach(p => {
+            const items = Array.isArray(p.items) && p.items.length > 0
+              ? p.items.map(it => ({
+                  name: String(it.name || ''),
+                  qty: parseInt(it.qty, 10) || 1,
+                  img: String(it.img || '')
+                }))
+              : [{ name: '', qty: parseInt(p.count, 10) || 1, img: '' }];
+
+            addPrizeRow(String(p.name || ''), parseInt(p.count, 10) || 1, items, false);
+          });
+
+          updateSummaryCounts();
+          alert(`✅ Đã nhập thành công ${importedPrizes.length} giải thưởng từ file cấu hình!`);
+        } catch (err) {
+          alert(`❌ Không thể đọc file cấu hình: ${err.message}`);
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Tạo 1 dòng vật phẩm bên trong 1 giải thưởng
+    function createItemRow(itemsContainer, updateItemBadgeFn, defaultName = '', defaultQty = 1, defaultImg = '', autoFocus = true) {
+      const itemRow = document.createElement('div');
+      itemRow.className = 'item-row flex flex-wrap md:flex-nowrap items-center gap-2.5 bg-slate-950/70 p-2.5 rounded-lg border border-slate-700/80';
+
+      let currentImageData = defaultImg;
+
+      const previewImg = document.createElement('img');
+      previewImg.className = 'item-preview w-11 h-11 rounded-lg object-cover bg-slate-800 border border-slate-600 shrink-0';
+      previewImg.src = defaultImg || 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+
+      const itemNameInput = document.createElement('input');
+      itemNameInput.type = 'text';
+      itemNameInput.placeholder = 'Tên vật phẩm (VD: Xe máy)';
+      itemNameInput.value = defaultName;
+      itemNameInput.className = 'item-name flex-1 min-w-[150px] bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400';
+
+      const imgFileLabel = document.createElement('label');
+      imgFileLabel.className = 'px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-amber-300 font-semibold cursor-pointer shrink-0 transition';
+      imgFileLabel.innerText = '🖼️ Chọn ảnh';
+
+      const imgFileInput = document.createElement('input');
+      imgFileInput.type = 'file';
+      imgFileInput.accept = 'image/*';
+      imgFileInput.className = 'hidden';
+      imgFileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          currentImageData = ev.target.result;
+          previewImg.src = currentImageData;
+          itemRow.dataset.image = currentImageData;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      imgFileLabel.appendChild(imgFileInput);
+
+      const qtyWrapper = document.createElement('div');
+      qtyWrapper.className = 'flex items-center gap-1.5 shrink-0';
+
+      const qtyLabel = document.createElement('span');
+      qtyLabel.className = 'text-xs text-slate-400';
+      qtyLabel.innerText = 'SL:';
+
+      const qtyInput = document.createElement('input');
+      qtyInput.type = 'number';
+      qtyInput.min = '1';
+      qtyInput.value = defaultQty;
+      qtyInput.className = 'item-qty w-16 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-xs sm:text-sm text-center font-bold text-emerald-400 focus:outline-none focus:border-amber-400';
+      qtyInput.addEventListener('input', updateItemBadgeFn);
+
+      qtyWrapper.appendChild(qtyLabel);
+      qtyWrapper.appendChild(qtyInput);
+
+      const delItemBtn = document.createElement('button');
+      delItemBtn.type = 'button';
+      delItemBtn.className = 'p-1.5 text-slate-400 hover:text-red-400 text-xs transition cursor-pointer shrink-0';
+      delItemBtn.title = 'Xóa vật phẩm';
+      delItemBtn.innerText = '✕';
+      delItemBtn.addEventListener('click', () => {
+        const rows = itemsContainer.querySelectorAll('.item-row');
+        if (rows.length <= 1) {
+          alert('Mỗi giải thưởng cần có ít nhất 1 vật phẩm!');
+          return;
+        }
+        itemRow.remove();
+        updateItemBadgeFn();
+      });
+
+      itemRow.dataset.image = currentImageData;
+      itemRow.appendChild(previewImg);
+      itemRow.appendChild(itemNameInput);
+      itemRow.appendChild(imgFileLabel);
+      itemRow.appendChild(qtyWrapper);
+      itemRow.appendChild(delItemBtn);
+
+      itemsContainer.appendChild(itemRow);
+      updateItemBadgeFn();
+      if (autoFocus) itemNameInput.focus();
+    }
+
+    // Di chuyển khối giải thưởng lên hoặc xuống
+    function movePrizeCard(card, direction) {
+      const container = document.getElementById('prizeListContainer');
+      if (direction === 'up') {
+        const prev = card.previousElementSibling;
+        if (prev) container.insertBefore(card, prev);
+      } else if (direction === 'down') {
+        const next = card.nextElementSibling;
+        if (next) container.insertBefore(next, card);
+      }
+      updateSummaryCounts();
+    }
+
+    // Thêm 1 khối giải thưởng (có nút di chuyển lên/xuống)
+    function addPrizeRow(defaultName = '', defaultCount = 1, defaultItems = null, autoFocus = true) {
+      const container = document.getElementById('prizeListContainer');
+      const card = document.createElement('div');
+      card.className = 'prize-row bg-slate-900/75 p-4 rounded-xl border border-slate-700 space-y-3';
+
+      const topBar = document.createElement('div');
+      topBar.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2.5';
+
+      const indexSpan = document.createElement('span');
+      indexSpan.className = 'row-index text-xs font-bold text-slate-400 w-6 text-center shrink-0';
+      indexSpan.innerText = '#';
+
+      // Cụm nút di chuyển thứ tự giải ↑ / ↓
+      const moveGroup = document.createElement('div');
+      moveGroup.className = 'flex items-center gap-1 shrink-0';
+
+      const moveUpBtn = document.createElement('button');
+      moveUpBtn.type = 'button';
+      moveUpBtn.className = 'move-up-btn w-7 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-300 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed';
+      moveUpBtn.title = 'Chuyển giải lên trên';
+      moveUpBtn.innerText = '↑';
+      moveUpBtn.addEventListener('click', () => movePrizeCard(card, 'up'));
+
+      const moveDownBtn = document.createElement('button');
+      moveDownBtn.type = 'button';
+      moveDownBtn.className = 'move-down-btn w-7 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-amber-300 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed';
+      moveDownBtn.title = 'Chuyển giải xuống dưới';
+      moveDownBtn.innerText = '↓';
+      moveDownBtn.addEventListener('click', () => movePrizeCard(card, 'down'));
+
+      moveGroup.appendChild(moveUpBtn);
+      moveGroup.appendChild(moveDownBtn);
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.placeholder = 'Tên giải (VD: Giải Đặc Biệt)';
+      nameInput.value = defaultName;
+      nameInput.className = 'prize-name flex-1 min-w-[160px] bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-amber-400';
+
+      const countWrapper = document.createElement('div');
+      countWrapper.className = 'flex items-center gap-2 shrink-0';
+
+      const countLabel = document.createElement('label');
+      countLabel.className = 'text-xs text-slate-400 whitespace-nowrap';
+      countLabel.innerText = 'Số người trúng:';
+
+      const countInput = document.createElement('input');
+      countInput.type = 'number';
+      countInput.min = '1';
+      countInput.value = defaultCount;
+      countInput.className = 'prize-count w-20 bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-center font-bold text-amber-400 focus:outline-none focus:border-amber-400';
+
+      countWrapper.appendChild(countLabel);
+      countWrapper.appendChild(countInput);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'p-2 text-slate-400 hover:text-red-400 transition cursor-pointer shrink-0';
+      delBtn.title = 'Xóa giải này';
+      delBtn.innerText = '🗑️';
+      delBtn.addEventListener('click', () => {
+        const rows = document.querySelectorAll('.prize-row');
+        if (rows.length <= 1) {
+          alert('Phải có ít nhất 1 giải thưởng!');
+          return;
+        }
+        card.remove();
+        updateSummaryCounts();
+      });
+
+      topBar.appendChild(indexSpan);
+      topBar.appendChild(moveGroup);
+      topBar.appendChild(nameInput);
+      topBar.appendChild(countWrapper);
+      topBar.appendChild(delBtn);
+
+      const itemsBox = document.createElement('div');
+      itemsBox.className = 'pl-0 sm:pl-9 space-y-2 pt-2 border-t border-slate-800';
+
+      const itemsHeader = document.createElement('div');
+      itemsHeader.className = 'flex flex-wrap items-center justify-between gap-2';
+
+      const itemStatusBadge = document.createElement('span');
+      itemStatusBadge.className = 'item-match-badge text-xs font-semibold text-slate-400';
+
+      const addItemBtn = document.createElement('button');
+      addItemBtn.type = 'button';
+      addItemBtn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-400/40 text-xs text-white font-bold transition cursor-pointer';
+      addItemBtn.innerText = '+ Thêm vật phẩm';
+
+      itemsHeader.appendChild(itemStatusBadge);
+      itemsHeader.appendChild(addItemBtn);
+
+      const itemsList = document.createElement('div');
+      itemsList.className = 'items-list space-y-2';
+
+      function updateItemBadge() {
+        const prizeTarget = parseInt(countInput.value, 10) || 0;
+        let itemSum = 0;
+        itemsList.querySelectorAll('.item-qty').forEach(inp => {
+          itemSum += parseInt(inp.value, 10) || 0;
+        });
+
+        if (itemSum === prizeTarget && prizeTarget > 0) {
+          itemStatusBadge.className = 'item-match-badge text-xs font-bold text-emerald-400';
+          itemStatusBadge.innerText = `✓ Tổng vật phẩm: ${itemSum} / ${prizeTarget} người trúng (Khớp)`;
+        } else {
+          itemStatusBadge.className = 'item-match-badge text-xs font-bold text-rose-400';
+          itemStatusBadge.innerText = `⚠ Tổng vật phẩm: ${itemSum} / ${prizeTarget} người trúng (Chưa khớp)`;
+        }
+        updateSummaryCounts();
+      }
+
+      countInput.addEventListener('input', updateItemBadge);
+      addItemBtn.addEventListener('click', () => createItemRow(itemsList, updateItemBadge, '', 1, '', autoFocus));
+
+      itemsBox.appendChild(itemsHeader);
+      itemsBox.appendChild(itemsList);
+
+      card.appendChild(topBar);
+      card.appendChild(itemsBox);
+      container.appendChild(card);
+
+      if (Array.isArray(defaultItems) && defaultItems.length > 0) {
+        defaultItems.forEach(it => createItemRow(itemsList, updateItemBadge, it.name, it.qty, it.img || '', false));
+      } else {
+        createItemRow(itemsList, updateItemBadge, '', defaultCount, '', autoFocus);
+      }
+
+      updateSummaryCounts();
+    }
+
+    function updateSummaryCounts() {
+      const rows = Array.from(document.querySelectorAll('.prize-row'));
+      let totalWinners = 0;
+      rows.forEach((row, idx) => {
+        const idxEl = row.querySelector('.row-index');
+        if (idxEl) idxEl.innerText = idx + 1;
+        const countEl = row.querySelector('.prize-count');
+        const val = parseInt(countEl ? countEl.value : 0, 10) || 0;
+        totalWinners += val;
+
+        const upBtn = row.querySelector('.move-up-btn');
+        const downBtn = row.querySelector('.move-down-btn');
+        if (upBtn) upBtn.disabled = idx === 0;
+        if (downBtn) downBtn.disabled = idx === rows.length - 1;
+      });
+      document.getElementById('totalPrizesCount').innerText = rows.length;
+      document.getElementById('totalWinnersCount').innerText = totalWinners;
+    }
+
+    // Đọc file Excel
+    document.getElementById('excelFileInput').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+          allEmployees = jsonData.map(row => ({
+            id: String(row['Employee ID'] || row['Mã nhân viên'] || row['ID'] || '').trim(),
+            name: String(row['Name'] || row['Họ và tên'] || row['Tên'] || '').trim(),
+            dept: String(row['Department'] || row['Bộ phận'] || row['Phòng ban'] || '').trim()
+          })).filter(emp => emp.id !== '' || emp.name !== '');
+
+          const statusEl = document.getElementById('fileStatus');
+          if (allEmployees.length > 0) {
+            statusEl.innerHTML = `<span class="text-emerald-400 font-bold">✅ Đã tải thành công ${allEmployees.length} nhân viên</span> từ sheet "${firstSheetName}".`;
+            drawColorfulWheel(allEmployees.length);
+          } else {
+            statusEl.innerHTML = `<span class="text-red-400 font-bold">❌ Không tìm thấy dữ liệu hợp lệ. Hãy kiểm tra lại tên cột!</span>`;
+          }
+        } catch (err) {
+          document.getElementById('fileStatus').innerHTML = `<span class="text-red-400 font-bold">❌ Lỗi đọc file Excel: ${err.message}</span>`;
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function startEvent() {
+      if (allEmployees.length === 0) {
+        alert('Vui lòng tải file Excel danh sách nhân viên trước!');
+        return;
+      }
+
+      const rows = document.querySelectorAll('.prize-row');
+      prizes = [];
+      let totalNeeded = 0;
+
+      for (let row of rows) {
+        const name = row.querySelector('.prize-name').value.trim();
+        const count = parseInt(row.querySelector('.prize-count').value, 10);
+        if (!name || isNaN(count) || count < 1) {
+          alert('Vui lòng nhập đầy đủ tên giải và số lượng người trúng (>= 1)!');
+          return;
+        }
+
+        const itemRows = row.querySelectorAll('.item-row');
+        const items = [];
+        let totalItemQty = 0;
+
+        for (let itemRow of itemRows) {
+          const itemName = itemRow.querySelector('.item-name').value.trim();
+          const itemQty = parseInt(itemRow.querySelector('.item-qty').value, 10);
+          const itemImg = itemRow.dataset.image || '';
+
+          if (!itemName) {
+            alert(`Vui lòng nhập đầy đủ tên vật phẩm cho "${name}"!`);
+            return;
+          }
+          if (isNaN(itemQty) || itemQty < 1) {
+            alert(`Số lượng vật phẩm "${itemName}" của "${name}" phải >= 1!`);
+            return;
+          }
+
+          totalItemQty += itemQty;
+          items.push({ name: itemName, qty: itemQty, img: itemImg });
+        }
+
+        if (totalItemQty !== count) {
+          alert(`Lỗi ở "${name}": Tổng số lượng vật phẩm (${totalItemQty}) không khớp với số người trúng đã cài đặt (${count}). Vui lòng điều chỉnh lại!`);
+          return;
+        }
+
+        prizes.push({ name, count, items });
+        totalNeeded += count;
+      }
+
+      if (totalNeeded > allEmployees.length) {
+        alert(`Tổng số người trúng (${totalNeeded}) đang lớn hơn tổng số nhân viên trong danh sách (${allEmployees.length})!`);
+        return;
+      }
+
+      spinOrderPrizes = [...prizes].reverse();
+      availablePool = [...allEmployees];
+      allWinnersHistory = [];
+      currentPrizeIndex = 0;
+
+      document.getElementById('setupSection').classList.add('hidden');
+      document.getElementById('stageSection').classList.add('hidden');
+      document.getElementById('resetToSetupBtn').classList.remove('hidden');
+      document.getElementById('exportBtn').classList.remove('hidden');
+      document.getElementById('completedPrizesTags').innerHTML = '<span class="text-xs text-slate-500 italic">Chưa có giải nào hoàn thành</span>';
+
+      showPrizeShowcase(spinOrderPrizes[currentPrizeIndex]);
+    }
+
+    function showPrizeShowcase(prize) {
+      document.getElementById('stageSection').classList.add('hidden');
+      const showcaseEl = document.getElementById('prizeShowcaseSection');
+      showcaseEl.classList.remove('hidden');
+
+      document.getElementById('showcasePrizeTitle').innerText = prize.name;
+      document.getElementById('showcasePrizeSummary').innerText =
+        `Tổng số lượng: ${prize.count} vật phẩm dành cho ${prize.count} người trúng thưởng`;
+
+      const grid = document.getElementById('showcaseItemsGrid');
+      grid.innerHTML = '';
+
+      const fallbackSvg = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150"><rect width="220" height="150" fill="%231e293b"/><text x="110" y="80" fill="%2394a3b8" font-size="14" font-family="sans-serif" text-anchor="middle">Chưa có ảnh vật phẩm</text></svg>';
+
+      prize.items.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'item-showcase-card w-full sm:w-72 rounded-2xl bg-slate-900/90 border border-amber-400/40 overflow-hidden shadow-xl flex flex-col';
+        card.style.animationDelay = `${idx * 0.08}s`;
+        card.innerHTML = `
+          <div class="h-44 w-full bg-slate-800 flex items-center justify-center overflow-hidden">
+            <img src="${item.img || fallbackSvg}" alt="${item.name}" class="w-full h-full object-contain p-2" />
+          </div>
+          <div class="p-4 flex-1 flex items-center justify-between gap-3 border-t border-slate-800">
+            <div class="font-bold text-white text-base leading-snug">${item.name}</div>
+            <span class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-sm shrink-0">
+              x${item.qty}
+            </span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function proceedToSpinFromShowcase() {
+      document.getElementById('prizeShowcaseSection').classList.add('hidden');
+      document.getElementById('stageSection').classList.remove('hidden');
+      setWheelVisibility(true);
+      loadCurrentPrizeUI();
+    }
+
+    function showSetupModal() {
+      if (isSpinning) return;
+      if (confirm('Quay lại màn hình cấu hình sẽ đặt lại phiên quay hiện tại. Bạn có chắc chắn?')) {
+        document.getElementById('stageSection').classList.add('hidden');
+        document.getElementById('prizeShowcaseSection').classList.add('hidden');
+        document.getElementById('setupSection').classList.remove('hidden');
+      }
+    }
+
+    function loadCurrentPrizeUI() {
+      const prize = spinOrderPrizes[currentPrizeIndex];
+      document.getElementById('currentPrizeTitle').innerText = prize.name;
+      document.getElementById('currentPrizeSubtitle').innerText = `Số lượng quay: ${prize.count} người trúng thưởng`;
+      document.getElementById('resultHeaderPrizeName').innerText = prize.name;
+      document.getElementById('remainingPoolCount').innerText = availablePool.length;
+      document.getElementById('prizeProgressText').innerText = `${currentPrizeIndex + 1} / ${spinOrderPrizes.length}`;
+      document.getElementById('winnerBadgeCount').innerText = `0 / ${prize.count} ô`;
+
+      const grid = document.getElementById('winnersGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i < prize.count; i++) {
+        grid.innerHTML += `
+          <div class="p-4 rounded-xl bg-slate-900/60 border border-dashed border-slate-700 flex flex-col items-center justify-center min-h-[135px] text-slate-500">
+            <span class="text-xs uppercase font-bold tracking-wider">Ô trúng thưởng #${i + 1}</span>
+            <span class="text-xl font-black mt-1">? ? ?</span>
+          </div>
+        `;
+      }
+
+      document.getElementById('spinBtn').disabled = false;
+      document.getElementById('spinBtn').innerText = '🎰 QUAY SỐ NGAY';
+      document.getElementById('nextPrizeBtn').classList.add('hidden');
+
+      drawColorfulWheel(availablePool.length);
+    }
+
+    function drawColorfulWheel(participantCount) {
+      const slices = Math.max(participantCount || 0, 24);
+      const arcSize = (2 * Math.PI) / slices;
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      const outerRimRadius = canvas.width / 2 - 4;
+      const innerWheelRadius = outerRimRadius - 22;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < slices; i++) {
+        const angle = currentAngle + i * arcSize;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, innerWheelRadius, angle, angle + arcSize);
+        ctx.closePath();
+
+        ctx.fillStyle = multiColors[i % multiColors.length];
+        ctx.fill();
+        ctx.lineWidth = slices > 120 ? 0.6 : 1.2;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.stroke();
+      }
+
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, outerRimRadius, 0, 2 * Math.PI);
+      ctx.lineWidth = 22;
+      ctx.strokeStyle = '#eab308';
+      ctx.stroke();
+
+      const pegCount = 24;
+      const pegRadiusCircle = outerRimRadius;
+      for (let p = 0; p < pegCount; p++) {
+        const pegAngle = (p * 2 * Math.PI) / pegCount;
+        const px = centerX + Math.cos(pegAngle) * pegRadiusCircle;
+        const py = centerY + Math.sin(pegAngle) * pegRadiusCircle;
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2, 0, 2 * Math.PI);
+        ctx.fillStyle = p % 2 === 0 ? '#dc2626' : '#fef08a';
+        ctx.fill();
+      }
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      isSpinning = true;
+
+      const spinBtn = document.getElementById('spinBtn');
+      spinBtn.disabled = true;
+      spinBtn.innerText = '⏳ ĐANG QUAY...';
+
+      const prize = spinOrderPrizes[currentPrizeIndex];
+      const sliceCount = Math.max(availablePool.length, 24);
+      const arcSize = (2 * Math.PI) / sliceCount;
+
+      const spinDuration = 10000;
+      const startTime = performance.now();
+      const totalRotation = (Math.PI * 2 * 22) + Math.random() * Math.PI * 2;
+      const initialAngle = currentAngle;
+      let lastTickSlice = -1;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / spinDuration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 3);
+        currentAngle = initialAngle + totalRotation * easeOut;
+
+        drawColorfulWheel(sliceCount);
+
+        const currentSlice = Math.floor((((currentAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / arcSize);
+        if (currentSlice !== lastTickSlice) {
+          playTickSound();
+          lastTickSlice = currentSlice;
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          finishSpin(prize);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    function finishSpin(prize) {
+      isSpinning = false;
+      playWinFanfare();
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 140, spread: 90, origin: { y: 0.6 } });
+      }
+
+      const flatItems = [];
+      prize.items.forEach(it => {
+        for (let q = 0; q < it.qty; q++) {
+          flatItems.push(it.name);
+        }
+      });
+      const shuffledItems = shuffleArray(flatItems);
+
+      const selectedWinners = [];
+      for (let i = 0; i < prize.count; i++) {
+        const randomIndex = Math.floor(Math.random() * availablePool.length);
+        const winner = availablePool.splice(randomIndex, 1)[0];
+        const assignedItem = shuffledItems[i] || '';
+        selectedWinners.push({ ...winner, item: assignedItem });
+        allWinnersHistory.push({
+          'Giải thưởng': prize.name,
+          'Vật phẩm': assignedItem,
+          'Mã nhân viên': winner.id,
+          'Họ và tên': winner.name,
+          'Bộ phận': winner.dept
+        });
+      }
+
+      setWheelVisibility(false);
+
+      const grid = document.getElementById('winnersGrid');
+      grid.innerHTML = '';
+      selectedWinners.forEach((w, index) => {
+        const card = document.createElement('div');
+        card.className = 'winner-card p-5 rounded-xl bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-amber-400/80 shadow-lg flex flex-col justify-between';
+        card.style.animationDelay = `${index * 0.08}s`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">#${index + 1}</span>
+            <span class="px-2.5 py-0.5 rounded-md bg-amber-400/15 border border-amber-400/40 font-mono text-base md:text-lg font-black text-amber-300 tracking-wide">
+              ID: ${w.id}
+            </span>
+          </div>
+          <div class="text-lg font-black text-white leading-snug my-1">${w.name}</div>
+          <div class="text-xs sm:text-sm text-slate-300 bg-slate-950/60 px-3 py-1.5 rounded-md mt-1 truncate">
+            🏢 ${w.dept}
+          </div>
+          <div class="text-xs sm:text-sm text-emerald-300 font-bold bg-emerald-950/50 border border-emerald-500/30 px-3 py-1.5 rounded-md mt-2 truncate">
+            🎁 ${w.item}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById('winnerBadgeCount').innerText = `${selectedWinners.length} / ${prize.count} ô`;
+      document.getElementById('remainingPoolCount').innerText = availablePool.length;
+
+      const tagsContainer = document.getElementById('completedPrizesTags');
+      if (currentPrizeIndex === 0) tagsContainer.innerHTML = '';
+      tagsContainer.innerHTML += `
+        <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
+          ✓ ${prize.name} (${prize.count})
+        </span>
+      `;
+
+      if (currentPrizeIndex < spinOrderPrizes.length - 1) {
+        const nextBtn = document.getElementById('nextPrizeBtn');
+        const nextPrizeName = spinOrderPrizes[currentPrizeIndex + 1].name;
+        nextBtn.innerText = `⏭️ Tiếp theo: ${nextPrizeName}`;
+        nextBtn.classList.remove('hidden');
+      } else if (typeof confetti === 'function') {
+        setTimeout(() => {
+          confetti({ particleCount: 220, spread: 130, origin: { y: 0.5 } });
+        }, 500);
+      }
+    }
+
+    function goToNextPrize() {
+      currentPrizeIndex++;
+      showPrizeShowcase(spinOrderPrizes[currentPrizeIndex]);
+    }
+
+    function exportWinners() {
+      if (allWinnersHistory.length === 0) {
+        alert('Chưa có dữ liệu người trúng thưởng để xuất!');
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(allWinnersHistory);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Ket_Qua_Trung_Thuong');
+      XLSX.writeFile(wb, 'Ket_Qua_Quay_So_HPHSI.xlsx');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('addPrizeBtn').addEventListener('click', () => addPrizeRow('', 1, [{ name: '', qty: 1, img: '' }]));
+      document.getElementById('exportConfigBtn').addEventListener('click', exportConfiguration);
+      document.getElementById('importConfigInput').addEventListener('change', importConfiguration);
+      document.getElementById('startEventBtn').addEventListener('click', startEvent);
+      document.getElementById('proceedToSpinBtn').addEventListener('click', proceedToSpinFromShowcase);
+      document.getElementById('viewItemsAgainBtn').addEventListener('click', () => {
+        if (!isSpinning) showPrizeShowcase(spinOrderPrizes[currentPrizeIndex]);
+      });
+      document.getElementById('toggleSoundBtn').addEventListener('click', toggleSound);
+      document.getElementById('resetToSetupBtn').addEventListener('click', showSetupModal);
+      document.getElementById('exportBtn').addEventListener('click', exportWinners);
+      document.getElementById('spinBtn').addEventListener('click', spinWheel);
+      document.getElementById('centerSpinTrigger').addEventListener('click', spinWheel);
+      document.getElementById('nextPrizeBtn').addEventListener('click', goToNextPrize);
+
+      addPrizeRow('Giải Đặc Biệt', 1, [{ name: 'Phần quà Đặc Biệt', qty: 1, img: '' }], false);
+      addPrizeRow('Giải Nhất', 2, [{ name: 'Phần quà Giải Nhất', qty: 2, img: '' }], false);
+      addPrizeRow('Giải Nhì', 3, [{ name: 'Phần quà Giải Nhì', qty: 3, img: '' }], false);
+      addPrizeRow('Giải Ba', 5, [{ name: 'Phần quà Giải Ba', qty: 5, img: '' }], false);
+      drawColorfulWheel(238);
+    });
+  </script>
+</body>
+</html>
